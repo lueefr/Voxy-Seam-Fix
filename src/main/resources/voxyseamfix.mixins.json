@@ -4,10 +4,8 @@
   "plugin": "me.htrmc.voxyseamfix.SeamFixMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "LegacyModelFactoryMixin",
-    "MDICSectionRendererMixin",
-    "ModelBakeResultUploadMixin",
     "ModelFactoryMixin",
+    "MDICSectionRendererMixin",
     "ShaderLoaderMixin"
   ],
   "injectors": {
