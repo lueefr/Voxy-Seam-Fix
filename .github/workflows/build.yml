@@ -1,0 +1,65 @@
+name: Build JAR
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Compile Fabric 1.21.1 mod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission
+        run: chmod +x ./gradlew
+
+      - name: Build
+        run: ./gradlew --no-daemon clean build
+
+      - name: Prepare remapped JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' -print -quit)"
+          if [[ -z "$jar_file" ]]; then
+            echo "No remapped mod JAR was produced."
+            find build/libs -maxdepth 1 -type f -print || true
+            exit 1
+          fi
+          cp "$jar_file" dist/
+
+      - name: Upload compiled JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxy-seam-fix-fabric-1.21.1
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach JAR to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.jar
