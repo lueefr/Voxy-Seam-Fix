@@ -169,7 +169,10 @@ public class SeamFixMixinPlugin implements IMixinConfigPlugin {
                 hasTextureArray = true;
             }
         }
-        return hasBlockState && hasId && hasTextureArray;
+        boolean positionalState = arguments.length > 1
+                && arguments[0].getSort() == Type.INT
+                && arguments[1].getSort() == Type.OBJECT;
+        return (hasBlockState || positionalState) && hasId && hasTextureArray;
     }
 
     private static int findBlockStateSlot(MethodNode method, Type[] arguments) {
@@ -199,13 +202,17 @@ public class SeamFixMixinPlugin implements IMixinConfigPlugin {
     private static void patchSectionRenderer(ClassNode targetClass) {
         int patchedMethods = 0;
         for (MethodNode method : targetClass.methods) {
-            if (!method.name.equals("uploadUniformBuffer")
-                    || Type.getReturnType(method.desc).getSort() != Type.VOID
+            if (Type.getReturnType(method.desc).getSort() != Type.VOID
                     || (method.access & Opcodes.ACC_STATIC) != 0) {
                 continue;
             }
 
             Type[] arguments = Type.getArgumentTypes(method.desc);
+            boolean uniformMethod = method.name.equals("uploadUniformBuffer")
+                    || method.name.toLowerCase(java.util.Locale.ROOT).contains("uniform");
+            if (!uniformMethod || findViewportSlot(method, arguments) < 0) {
+                continue;
+            }
             int viewportSlot = findViewportSlot(method, arguments);
             if (viewportSlot < 0) {
                 continue;
@@ -272,8 +279,7 @@ public class SeamFixMixinPlugin implements IMixinConfigPlugin {
     private static void patchShaderLoader(ClassNode targetClass) {
         int patchedMethods = 0;
         for (MethodNode method : targetClass.methods) {
-            if (!method.name.equals("parse")
-                    || !Type.getReturnType(method.desc).equals(Type.getType(String.class))) {
+            if (!Type.getReturnType(method.desc).equals(Type.getType(String.class))) {
                 continue;
             }
 
