@@ -97,13 +97,10 @@ public class SeamFixMixinPlugin implements IMixinConfigPlugin {
     private static void patchModelFactory(ClassNode targetClass) {
         int patchedMethods = 0;
         for (MethodNode method : targetClass.methods) {
-            if (!method.name.equals("processTextureBakeResult")) {
-                continue;
-            }
-
             Type[] arguments = Type.getArgumentTypes(method.desc);
             Type result = Type.getReturnType(method.desc);
-            if (result.getSort() != Type.OBJECT && result.getSort() != Type.ARRAY) {
+            if ((result.getSort() != Type.OBJECT && result.getSort() != Type.ARRAY)
+                    || !isModelBakeMethod(method, arguments)) {
                 continue;
             }
 
@@ -151,6 +148,33 @@ public class SeamFixMixinPlugin implements IMixinConfigPlugin {
                     patchedMethods
             );
         }
+    }
+
+    private static boolean isModelBakeMethod(MethodNode method, Type[] arguments) {
+        if (method.name.equals("processTextureBakeResult")) {
+            return true;
+        }
+
+        boolean hasBlockState = false;
+        boolean hasId = false;
+        boolean hasTextureArray = false;
+        boolean hasFlag = false;
+        for (Type argument : arguments) {
+            if (argument.getSort() == Type.OBJECT) {
+                String name = argument.getClassName();
+                hasBlockState |= name.endsWith(".BlockState")
+                        || name.equals("net.minecraft.class_2680");
+                hasFlag |= name.equals("net.minecraft.client.renderer.chunk.ChunkSectionLayer")
+                        || name.endsWith(".ChunkSectionLayer");
+            } else if (argument.getSort() == Type.INT) {
+                hasId = true;
+            } else if (argument.getSort() == Type.ARRAY) {
+                hasTextureArray = true;
+            } else if (argument.getSort() == Type.BOOLEAN) {
+                hasFlag = true;
+            }
+        }
+        return hasBlockState && hasId && hasTextureArray && hasFlag;
     }
 
     private static int findBlockStateSlot(MethodNode method, Type[] arguments) {
