@@ -63,7 +63,7 @@ public final class ShaderPatcher {
             "    }");
 
     public static String patch(String id, String source) {
-        if (!VoxySeamFix.config().enabled) {
+        if (source == null || !VoxySeamFix.config().enabled) {
             return source;
         }
 
@@ -72,8 +72,7 @@ public final class ShaderPatcher {
         boolean hasQuad = source.contains(QUAD_ANCHOR);
 
         if (!hasQuad && source.contains("void setupQuad(")) {
-            warnOnce("quad", "voxy's setupQuad no longer matches our anchor, fluid surfaces are NOT being pinned."
-                    + " This build of voxy-seam-fix is out of date for this voxy version.");
+            warnOnce("quad", "voxy's setupQuad no longer matches our anchor; fluid surfaces were not pinned.");
         }
 
         if (!hasUniform && !hasModel && !hasQuad) {
@@ -81,8 +80,7 @@ public final class ShaderPatcher {
         }
 
         if (hasQuad && !(hasUniform && hasModel)) {
-            warnOnce("partial", id + " has setupQuad but not the uniform block and BlockModel helpers,"
-                    + " skipping the pin to avoid emitting a shader that will not compile");
+            warnOnce("partial", id + " has setupQuad but not the uniform block and BlockModel helpers; skipping this shader.");
             hasQuad = false;
         }
 
