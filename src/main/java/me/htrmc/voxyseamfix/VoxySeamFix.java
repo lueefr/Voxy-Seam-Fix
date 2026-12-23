@@ -73,7 +73,7 @@ public class VoxySeamFix implements ClientModInitializer {
                     flags,
                     MemoryUtil.memGetInt(flags) | FLUID_MODEL_FLAG
             );
-        } catch (RuntimeException | LinkageError e) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             warnOnce("model-access", "Could not tag a Voxy fluid model", e);
         }
     }
