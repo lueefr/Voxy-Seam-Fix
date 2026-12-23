@@ -28,8 +28,5 @@
   },
   "recommends": {
     "roxy": ">=0.4.0"
-  },
-  "suggests": {
-    "voxy": ">=0.2.16-beta"
   }
 }
