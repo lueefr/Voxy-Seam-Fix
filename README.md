@@ -1,25 +1,25 @@
 # Voxy Seam Fix
 
-A client-side Fabric mod that pins Voxy's distant fluid surfaces to one height, removing the stepped water seams between LOD rings.
+A client-side Fabric mod that pins Voxy's distant fluid surfaces to one height, removing stepped water seams between LOD rings.
 
 ## Compatibility
 
 - Minecraft **1.21.1**
 - Fabric Loader **0.19.2 or newer**
 - Java **21 or newer**
-- **Roxy for Fabric 1.21.1**
-- Voxy **0.2.16-beta + 1.21.11**, loaded through Roxy
+- A Fabric 1.21.1-compatible Voxy build, loaded directly or through a compatibility layer such as Roxy
 
-Voxy does not provide a native 1.21.1 Fabric build. On this Minecraft version, Roxy loads the official Voxy 0.2.16-beta JAR through its compatibility layer.
+There is **no compile-time Voxy dependency and no pinned Voxy version**. The mod discovers Voxy's model, renderer, upload, and shader hooks at runtime. It supports Voxy builds that retain the relevant model-baking, MDIC renderer, uniform-upload, and shader pipeline, regardless of their Voxy version string.
+
+The hooks are matched by class/method structure rather than comparing Voxy versions. If a future Voxy release redesigns one of these internal systems, the affected hook is skipped or logged instead of making the mod depend on an arbitrary minimum/maximum version. A new internal pipeline may still require a compatibility update; no addon can guarantee compatibility with an unknown breaking rewrite of another mod's private internals.
 
 ## Installation
 
 1. Install Fabric Loader 0.19.2 or newer for Minecraft 1.21.1.
-2. Install the Fabric 1.21.1 build of [Roxy](https://github.com/Rasa-Novum/Roxy), together with the dependencies listed by Roxy (including Fabric API and Sodium).
-3. Put the official [Voxy 0.2.16-beta for 1.21.11](https://modrinth.com/mod/voxy/version/H3w2nVdU) JAR in `mods/roxy/`, **not** in the top-level `mods/` directory. Follow Roxy's installation instructions.
-4. Put the Voxy Seam Fix JAR in the top-level `mods/` directory.
+2. Install a Voxy build that has been ported to Fabric 1.21.1. When using [Roxy](https://github.com/Rasa-Novum/Roxy), follow its own installation instructions and place Voxy wherever that Roxy release requires it.
+3. Put the Voxy Seam Fix JAR in the top-level `mods/` directory.
 
-The mod intentionally does not declare Voxy as a hard Fabric dependency. This is required because Roxy registers Voxy dynamically; a hard `depends: voxy` entry can make Fabric Loader reject the addon before Roxy has a chance to register it.
+The mod does not declare Voxy as a hard Fabric dependency. This allows compatibility loaders to expose Voxy dynamically and prevents Fabric's dependency resolver from rejecting the addon before those loaders initialize.
 
 ## Configuration
 
@@ -47,6 +47,6 @@ The remapped mod JAR is generated in `build/libs/`.
 
 The GitHub Actions workflow builds the JAR on every push, pull request to `master`, and manual run. Each successful run uploads the compiled JAR as a downloadable artifact. Pushing a tag beginning with `v` also attaches the JAR to a GitHub Release.
 
-## Notes
+## Runtime compatibility model
 
-The Voxy dependency is compile-only: Voxy is neither bundled into this project nor included in the output JAR. The mixin plugin selects the appropriate Voxy model factory signature and skips Voxy mixins when a supported Voxy version is not available.
+Voxy's classes are referenced by string targets only. The mixin plugin inspects the actual class bytecode and inserts hooks into compatible methods. The model hook finds the `BlockState` argument and captures returned model buffers without depending on a particular `processTextureBakeResult` parameter count. The renderer and shader hooks are likewise instrumented at runtime. Voxy objects are accessed reflectively, so Voxy is not needed on the Seam Fix compilation classpath and is never bundled in the output JAR.
