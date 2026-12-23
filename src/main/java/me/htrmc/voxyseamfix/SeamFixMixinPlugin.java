@@ -11,25 +11,35 @@ import java.util.List;
 import java.util.Set;
 
 public class SeamFixMixinPlugin implements IMixinConfigPlugin {
-    // voxy 0.2.14 added a ChunkSectionLayer parameter to processTextureBakeResult.
-    private static final boolean LAYER_ARG = voxyAtLeast("0.2.14-alpha");
+    private static final String MIN_VOXY_VERSION = "0.2.7-alpha";
+    private static final String LAYER_ARG_VERSION = "0.2.14-alpha";
 
     private static boolean voxyAtLeast(String version) {
         try {
-            return FabricLoader.getInstance().getModContainer("voxy").orElseThrow()
-                    .getMetadata().getVersion().compareTo(SemanticVersion.parse(version)) >= 0;
-        } catch (VersionParsingException e) {
-            throw new IllegalStateException(e);
+            return FabricLoader.getInstance().getModContainer("voxy").map(container -> {
+                try {
+                    return container.getMetadata().getVersion()
+                            .compareTo(SemanticVersion.parse(version)) >= 0;
+                } catch (VersionParsingException e) {
+                    throw new IllegalStateException(e);
+                }
+            }).orElse(false);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (!voxyAtLeast(MIN_VOXY_VERSION)) {
+            return false;
+        }
+
         if (mixinClassName.endsWith(".ModelFactoryMixin")) {
-            return LAYER_ARG;
+            return voxyAtLeast(LAYER_ARG_VERSION);
         }
         if (mixinClassName.endsWith(".LegacyModelFactoryMixin")) {
-            return !LAYER_ARG;
+            return !voxyAtLeast(LAYER_ARG_VERSION);
         }
         return true;
     }
