@@ -56,15 +56,15 @@ public final class ShaderPatcher {
             String field = camera.group(1);
             int fieldName = field.indexOf("vec3");
             String indent = fieldName < 0 ? "    " : field.substring(0, fieldName);
-            String replacement = field + "\\n" + indent + "float voxyseamfix_fluidSurfaceY;";
+            String replacement = field + "\n" + indent + "float voxyseamfix_fluidSurfaceY;";
             source = camera.replaceFirst(Matcher.quoteReplacement(replacement));
         }
 
         Matcher model = MODEL_FUNCTION.matcher(source);
         boolean hasModel = model.find();
         if (hasModel) {
-            String helper = "\\n\\nbool voxyseamfix_modelIsFluid(BlockModel model) {\\n"
-                    + "    return ((model.flagsA)&16u) != 0;\\n}";
+            String helper = "\n\nbool voxyseamfix_modelIsFluid(BlockModel model) {\n"
+                    + "    return ((model.flagsA)&16u) != 0;\n}";
             source = model.replaceFirst(Matcher.quoteReplacement(model.group() + helper));
         }
 
@@ -76,8 +76,8 @@ public final class ShaderPatcher {
         if (hasQuad && hasCamera && hasModel) {
             quadStart = QUAD_START.matcher(source);
             String startIndent = quadStart.find() ? quadStart.group(1) : "    ";
-            String startReplacement = startIndent + "vec3 voxyseamfix_rawPos = extractPos(rawQuad);\\n"
-                    + startIndent + "vec3 quadStart = voxyseamfix_rawPos;\\n"
+            String startReplacement = startIndent + "vec3 voxyseamfix_rawPos = extractPos(rawQuad);\n"
+                    + startIndent + "vec3 quadStart = voxyseamfix_rawPos;\n"
                     + startIndent + "float voxyseamfix_indentation = extractFaceIndentation(faceData);";
             source = QUAD_START.matcher(source).replaceFirst(
                     Matcher.quoteReplacement(startReplacement)
@@ -95,12 +95,12 @@ public final class ShaderPatcher {
             if (base.find()) {
                 String indent = base.group(1);
                 String replacement = base.group()
-                        + "\\n" + indent + "if (face == 1u && voxyseamfix_modelIsFluid(model)) {"
-                        + "\\n" + indent + "    float voxyseamfix_voxelTop = (voxyseamfix_rawPos.y + 1.0)*lodScale + float(baseSection.y<<5);"
-                        + "\\n" + indent + "    if (voxyseamfix_voxelTop >= voxyseamfix_fluidSurfaceY && voxyseamfix_voxelTop - lodScale < voxyseamfix_fluidSurfaceY) {"
-                        + "\\n" + indent + "        quad.basePoint.y = voxyseamfix_fluidSurfaceY - voxyseamfix_indentation;"
-                        + "\\n" + indent + "    }"
-                        + "\\n" + indent + "}";
+                        + "\n" + indent + "if (face == 1u && voxyseamfix_modelIsFluid(model)) {"
+                        + "\n" + indent + "    float voxyseamfix_voxelTop = (voxyseamfix_rawPos.y + 1.0)*lodScale + float(baseSection.y<<5);"
+                        + "\n" + indent + "    if (voxyseamfix_voxelTop >= voxyseamfix_fluidSurfaceY && voxyseamfix_voxelTop - lodScale < voxyseamfix_fluidSurfaceY) {"
+                        + "\n" + indent + "        quad.basePoint.y = voxyseamfix_fluidSurfaceY - voxyseamfix_indentation;"
+                        + "\n" + indent + "    }"
+                        + "\n" + indent + "}";
                 source = base.replaceFirst(Matcher.quoteReplacement(replacement));
                 VoxySeamFix.LOGGER.info(
                         "voxy-seam-fix: installed fluid surface patch in {} (model offset {}, uniform offset {})",
@@ -138,11 +138,15 @@ public final class ShaderPatcher {
         }
 
         String declarations = source.substring(blockStart + 1, fieldStart);
-        Long cameraOffset = fieldOffset(declarations, "cameraSubPos", true);
-        return cameraOffset == null ? null : cameraOffset + 12L;
+        Long cameraEnd = layoutOffset(declarations, null, true);
+        return cameraEnd == null ? null : cameraEnd + 12L;
     }
 
     private static Long fieldOffset(String declarations, String fieldName, boolean std140) {
+        return layoutOffset(declarations, fieldName, std140);
+    }
+
+    private static Long layoutOffset(String declarations, String fieldName, boolean std140) {
         String cleaned = declarations
                 .replaceAll("(?s)/\\*.*?\\*/", "")
                 .replaceAll("(?m)//.*$", "");
@@ -175,12 +179,12 @@ public final class ShaderPatcher {
             }
 
             offset = align(offset, alignment);
-            if (name.equals(fieldName)) {
+            if (fieldName != null && name.equals(fieldName)) {
                 return offset;
             }
             offset += size;
         }
-        return null;
+        return fieldName == null ? offset : null;
     }
 
     private static Layout layout(String type) {
