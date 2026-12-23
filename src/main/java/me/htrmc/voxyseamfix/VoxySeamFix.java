@@ -15,9 +15,9 @@ public class VoxySeamFix implements ClientModInitializer {
     public static final String MOD_ID = "voxy-seam-fix";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static final long BLOCK_MODEL_FLAGS_OFFSET = 4 * 6;
+    public static volatile long BLOCK_MODEL_FLAGS_OFFSET = 4 * 6;
     public static final int FLUID_MODEL_FLAG = 16;
-    public static final long SCENE_UNIFORM_FLUID_SURFACE_OFFSET = 92;
+    public static volatile long SCENE_UNIFORM_FLUID_SURFACE_OFFSET = 92;
 
     private static SeamFixConfig config;
     private static volatile boolean warnedModelLayout;
@@ -35,6 +35,15 @@ public class VoxySeamFix implements ClientModInitializer {
             config = SeamFixConfig.loadOrCreate();
         }
         return config;
+    }
+
+    public static void setShaderOffsets(Long modelFlagsOffset, Long fluidSurfaceOffset) {
+        if (modelFlagsOffset != null && modelFlagsOffset >= 0) {
+            BLOCK_MODEL_FLAGS_OFFSET = modelFlagsOffset;
+        }
+        if (fluidSurfaceOffset != null && fluidSurfaceOffset >= 0) {
+            SCENE_UNIFORM_FLUID_SURFACE_OFFSET = fluidSurfaceOffset;
+        }
     }
 
     public static float relativeFluidSurfaceY(int baseSectionY) {
