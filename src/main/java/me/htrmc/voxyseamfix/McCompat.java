@@ -7,69 +7,118 @@ public final class McCompat {
     private McCompat() {}
 
     private static final ClassLoader LOADER = McCompat.class.getClassLoader();
-
-    static final boolean MOJANG = exists("net.minecraft.client.Minecraft");
-
-    private static final Class<?> LIQUID_BLOCK = cls("net.minecraft.world.level.block.LiquidBlock", "net.minecraft.class_2404");
-    private static final Method GET_INSTANCE;
-    private static final Field LEVEL;
-
-    static {
-        Class<?> minecraft = cls("net.minecraft.client.Minecraft", "net.minecraft.class_310");
-        try {
-            GET_INSTANCE = minecraft.getMethod(name("getInstance", "method_1551"));
-            LEVEL = minecraft.getField(name("level", "field_1687"));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static Method getSeaLevel;
-    private static Method getBlock;
+    private static final boolean MOJANG = exists("net.minecraft.client.Minecraft");
 
     public static Integer seaLevel() {
         try {
-            Object level = LEVEL.get(GET_INSTANCE.invoke(null));
+            Class<?> minecraft = cls(
+                    "net.minecraft.client.Minecraft",
+                    "net.minecraft.class_310"
+            );
+            Method getInstance = method(
+                    minecraft,
+                    name("getInstance", "method_1551")
+            );
+            Object client = getInstance.invoke(null);
+            Object level = field(client, name("level", "field_1687"));
             if (level == null) {
                 return null;
             }
-            if (getSeaLevel == null) {
-                getSeaLevel = level.getClass().getMethod(name("getSeaLevel", "method_8615"));
-            }
-            return (Integer) getSeaLevel.invoke(level);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
+
+            Method getSeaLevel = method(
+                    level.getClass(),
+                    name("getSeaLevel", "method_8615")
+            );
+            Object value = getSeaLevel.invoke(level);
+            return value instanceof Number number ? number.intValue() : null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            VoxySeamFix.warnOnce("sea-level", "Could not read the world's sea level", e);
+            return null;
         }
     }
 
     public static boolean isLiquid(Object blockState) {
-        try {
-            if (getBlock == null) {
-                getBlock = blockState.getClass().getMethod(name("getBlock", "method_26204"));
-            }
-            return LIQUID_BLOCK.isInstance(getBlock.invoke(blockState));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
+        if (blockState == null) {
+            return false;
         }
+
+        try {
+            Method getBlock = method(
+                    blockState.getClass(),
+                    name("getBlock", "method_26204")
+            );
+            Object block = getBlock.invoke(blockState);
+            if (block == null) {
+                return false;
+            }
+
+            String liquidName = name(
+                    "net.minecraft.world.level.block.LiquidBlock",
+                    "net.minecraft.class_2404"
+            );
+            try {
+                Class<?> liquidBlock = Class.forName(
+                        liquidName,
+                        false,
+                        block.getClass().getClassLoader()
+                );
+                return liquidBlock.isInstance(block);
+            } catch (ClassNotFoundException ignored) {
+                for (Class<?> type = block.getClass(); type != null; type = type.getSuperclass()) {
+                    if (type.getSimpleName().equals("LiquidBlock")
+                            || type.getName().equals("net.minecraft.class_2404")) {
+                        return true;
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            VoxySeamFix.warnOnce("liquid-state", "Could not identify a liquid block state", e);
+        }
+        return false;
+    }
+
+    private static Object field(Object owner, String name) throws ReflectiveOperationException {
+        Field field = findField(owner.getClass(), name);
+        return field.get(owner);
+    }
+
+    private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.trySetAccessible();
+                return field;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        throw new NoSuchFieldException(type.getName() + "." + name);
+    }
+
+    private static Method method(Class<?> type, String name) throws NoSuchMethodException {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (method.getName().equals(name) && method.getParameterCount() == 0) {
+                    method.trySetAccessible();
+                    return method;
+                }
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
     }
 
     static String name(String mojang, String intermediary) {
         return MOJANG ? mojang : intermediary;
     }
 
-    static Class<?> cls(String mojang, String intermediary) {
-        try {
-            return Class.forName(name(mojang, intermediary), false, LOADER);
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException(e);
-        }
+    static Class<?> cls(String mojang, String intermediary) throws ClassNotFoundException {
+        return Class.forName(name(mojang, intermediary), false, LOADER);
     }
 
     private static boolean exists(String name) {
         try {
             Class.forName(name, false, LOADER);
             return true;
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException | LinkageError e) {
             return false;
         }
     }
