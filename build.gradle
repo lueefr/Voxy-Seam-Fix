@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
 version = project.mod_version
@@ -25,11 +25,11 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     // Compile against the Voxy build loaded by Roxy on Fabric 1.21.1.
     // It must not be bundled or exposed as a hard Fabric dependency.
-    implementation "maven.modrinth:voxy:${project.voxy_version}"
+    modCompileOnly "maven.modrinth:fxxUqruK:${project.voxy_version}"
 }
 
 processResources {
