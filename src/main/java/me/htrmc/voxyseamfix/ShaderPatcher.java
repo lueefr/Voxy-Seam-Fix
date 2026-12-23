@@ -157,7 +157,7 @@ public final class ShaderPatcher {
             String type = fields.group(1);
             String name = fields.group(2);
             String countText = fields.group(3);
-            Layout layout = layout(type);
+            Layout layout = layout(type, std140);
             if (layout == null) {
                 return null;
             }
@@ -187,13 +187,13 @@ public final class ShaderPatcher {
         return fieldName == null ? offset : null;
     }
 
-    private static Layout layout(String type) {
+    private static Layout layout(String type, boolean std140) {
         return switch (type) {
             case "float", "int", "uint", "bool" -> new Layout(4, 4);
             case "vec2", "ivec2", "uvec2" -> new Layout(8, 8);
             case "vec3", "ivec3", "uvec3" -> new Layout(16, 12);
             case "vec4", "ivec4", "uvec4" -> new Layout(16, 16);
-            case "mat2" -> new Layout(8, 16);
+            case "mat2" -> std140 ? new Layout(16, 32) : new Layout(8, 16);
             case "mat3" -> new Layout(16, 48);
             case "mat4" -> new Layout(16, 64);
             default -> null;
